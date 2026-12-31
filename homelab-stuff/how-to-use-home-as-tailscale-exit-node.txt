@@ -1,0 +1,14 @@
+Problem: No internet on your phone or laptop when Tailscale is on.
+
+Why: The device is set to use home as its exit node, but home isn't offering to be one anymore.
+
+Status: CONFIRMED
+Worked on: Proxmox host, 8/24/26
+
+1. Add --advertise-exit-node everywhere tailscale up runs on startup (otherwise it's gone after a reboot)
+        tailscale up --advertise-routes=<your subnet> --advertise-exit-node --accept-routes --accept-dns=false --reset
+2. Run that same command once by hand
+3. Tailscale admin console → Machines → your host → approve the exit node
+4. On the device: Tailscale app → Use exit node → pick home
+
+Don't want an exit node?  Just turn off "Use exit node" on the device.

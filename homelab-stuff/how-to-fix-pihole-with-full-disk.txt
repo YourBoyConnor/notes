@@ -1,0 +1,42 @@
+Problem: "The internet is down", but only because Pi-hole is down and nothing can look up names.
+
+Why: pihole.log had no log rotation and grew until the disk was full.
+     Running out of space also corrupted the database and wiped the upstream DNS list.
+
+Status: CONFIRMED (DNS came back)
+Worked on: Pi-hole v6 in an unprivileged Proxmox LXC, 8/16/26
+
+How to fix it (inside the Pi-hole container):
+
+    1. unix> df -h / (Is it full?)
+    2. unix> truncate -s 0 /var/log/pihole/pihole.log
+    3. Database corrupted?  Move it out of the way, Pi-hole makes a new one (you lose query history)
+            unix> systemctl stop pihole-FTL
+            unix> mv /etc/pihole/pihole-FTL.db /etc/pihole/pihole-FTL.db.bak
+            unix> systemctl start pihole-FTL
+    4. Check the upstream DNS list.  Mine was empty!
+            unix> pihole-FTL --config dns.upstreams
+            unix> pihole-FTL --config dns.upstreams '["1.1.1.1","1.0.0.1"]'
+    5. Stuck on "Insufficient permissions" for time sync?  An unprivileged LXC can't set the clock, so turn it off
+            unix> pihole-FTL --config ntp.sync.active false
+    6. Custom files in /etc/dnsmasq.d ignored?  v6 does that by default
+            unix> pihole-FTL --config misc.etc_dnsmasq_d true
+    7. unix> dig @<pihole-ip> github.com (To check it works)
+
+How to stop it from happening again:
+
+    1. Create /etc/logrotate.d/pihole
+
+            /var/log/pihole/pihole.log {
+                su pihole pihole
+                daily
+                copytruncate
+                rotate 7
+                compress
+                delaycompress
+                missingok
+                notifempty
+            }
+
+    2. unix> logrotate -f /etc/logrotate.d/pihole (To test it)
+    3. Run a second Pi-hole on different hardware, and give it out as the second DNS server

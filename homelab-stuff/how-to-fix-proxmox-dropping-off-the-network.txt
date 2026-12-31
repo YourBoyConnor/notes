@@ -1,0 +1,41 @@
+Problem: The Proxmox host vanishes from the network until you power cycle it.  The kernel log says:
+    e1000e ... Detected Hardware Unit Hang
+
+Why: Bug between the Intel e1000e driver and the network card's offloading.
+
+Status: CONFIRMED (has not happened since September 2026)
+Worked on: Proxmox, onboard Intel NIC, August and September 2026
+
+How to tell:
+
+    1. unix> ethtool -i <nic> (Says e1000e?)
+    2. unix> journalctl -k -b -1 | grep -i "hardware unit hang" (-b -1 is the boot BEFORE this one)
+
+    Nothing in the log?  Then it is something else, see how-to-fix-tailscale-restart-loop.txt
+
+How to fix it:
+
+    1. Create /etc/systemd/system/disable-nic-offload.service
+
+            [Unit]
+            Description=Disable NIC offloading for Intel e1000e
+            After=network-pre.target
+            Wants=network-pre.target
+
+            [Service]
+            Type=oneshot
+            ExecStart=/sbin/ethtool -K <nic> gso off gro off tso off tx off rx off rxvlan off txvlan off sg off
+            RemainAfterExit=yes
+
+            [Install]
+            WantedBy=multi-user.target
+
+    2. unix> systemctl daemon-reload
+    3. unix> systemctl enable --now disable-nic-offload
+    4. unix> ethtool -k <nic> | grep -E 'segmentation|generic-receive|scatter|vlan' (Should be off)
+
+Already tried, did NOT work:
+    options e1000e EEE=0 (This kernel's driver doesn't have that option anymore)
+    ethtool --set-eee (Just hangs)
+
+Still happens?  Buy a cheap Intel I210 card, it uses a different driver.

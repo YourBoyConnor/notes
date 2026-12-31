@@ -1,0 +1,35 @@
+Problem: After a reboot the GPU container won't start:
+    TASK ERROR: Device /dev/nvidia-caps/nvidia-cap1 does not exist
+
+Why: Nothing made the /dev/nvidia* files before the container started.
+
+Status: CONFIRMED (container starts by itself after a reboot)
+Worked on: Proxmox, NVIDIA GPU shared with an LXC, 5/21/26
+
+How to fix it right now:
+
+    1. unix> nvidia-smi (Running it on the host creates the files)
+    2. unix> ls /dev/nvidia* (Want nvidia0, nvidiactl, nvidia-uvm, nvidia-uvm-tools, nvidia-caps)
+    3. unix> pct start <ctid>
+
+How to do it on every boot:
+
+    1. Create /etc/systemd/system/nvidia-dev.service
+
+            [Unit]
+            Description=Create NVIDIA device files
+            Before=pve-guests.service
+
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/bin/nvidia-smi
+            RemainAfterExit=yes
+
+            [Install]
+            WantedBy=multi-user.target
+
+    2. unix> systemctl daemon-reload
+    3. unix> systemctl enable --now nvidia-dev
+
+Already tried, did NOT work:
+    nvidia-modprobe -u -c=0 (Only made the two uvm files after a reboot)

@@ -1,0 +1,33 @@
+Problem: Installing whisperx dies while building numpy ("ninja: build stopped: subcommand failed").
+
+Why: Python 3.14 is too new.  There is no prebuilt numpy for it at the version whisperx wants.
+
+Status: CONFIRMED
+Worked on: CachyOS, fish shell, 10GB GPU, whisperx 3.7.2, December 2026
+
+How to install it:
+
+    1. unix> uv venv --python 3.12 ~/whisperx-env
+    2. unix> source ~/whisperx-env/bin/activate.fish (NOT plain "activate", that one is for bash)
+    3. unix> which python (Should point into ~/whisperx-env)
+    4. unix> uv pip install whisperx
+    5. unix> python -c "import torch; print(torch.cuda.is_available())" (Should print True)
+
+How to run it without running out of VRAM:
+
+    unix> whisperx <file.wav> --model large-v3 --device cuda --compute_type int8 --batch_size 4 --language en
+
+    float16 with batch size 16 was too much for 10GB.
+    The command line does not accept int8_float16, even though people online tell you to use it.
+    Still out of memory?  --batch_size 1
+
+How to make it one word in fish:
+
+    function wx
+        source ~/whisperx-env/bin/activate.fish
+        whisperx $argv --model large-v3 --device cuda --compute_type int8 --batch_size 4 --language en
+        deactivate
+    end
+    funcsave wx
+
+    unix> wx <file.wav>

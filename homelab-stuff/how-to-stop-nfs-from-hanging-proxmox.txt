@@ -1,0 +1,35 @@
+Problem: The NAS stops answering, and then everything that touches it freezes too.
+
+Why: "defaults" in /etc/fstab gives you a HARD mount, which retries forever and never gives up.
+
+Status: PROBABLY WORKS (the NAS froze again later, but I think the rest of Proxmox stayed usable)
+Worked on: Proxmox with TrueNAS running as a VM on it, May 2026
+
+How to fix it:
+
+    1. unix> nano /etc/fstab
+
+            // Bad
+            <nas-ip>:/mnt/<pool>/<share> /mnt/<share> nfs defaults 0 0
+
+            // Good
+            <nas-ip>:/mnt/<pool>/<share> /mnt/<share> nfs defaults,_netdev,nofail,soft,timeo=30,retrans=3,vers=4.1 0 0
+
+            Check EVERY line.  One bad mount was enough to take everything down.
+
+    2. unix> systemctl daemon-reload
+    3. Reboot when you can (a remount does not change all of these)
+    4. unix> findmnt -t nfs4 -o TARGET,OPTIONS (To check they all say soft)
+
+    5. Make the NAS start first.  Proxmox → NAS VM → Options → Start/Shutdown order
+            NAS: order 1, startup delay 60
+            Everything that uses it: order 2
+
+This does NOT stop the NAS itself from freezing, see how-to-recover-frozen-truenas-vm.txt
+
+Careful:
+
+    soft gives up instead of waiting, so a write in progress can fail or get cut off when the NAS drops.
+    Fine for media.  Don't put databases on it.
+
+For vers=4.1, see how-to-fix-nfs-copy-stuck-at-0-bytes.txt

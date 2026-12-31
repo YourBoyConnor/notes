@@ -1,0 +1,22 @@
+Problem: Copying a file between two shares on the same NAS hangs, and the new file shows 0 bytes.
+         On the NAS itself the file is there at full size.
+
+Why: NFS 4.2 lets the NAS do the copy by itself, and then Proxmox never hears that it finished.
+
+Status: CONFIRMED (same copy finished at full size afterwards)
+Worked on: Proxmox + TrueNAS, 11/30/26
+
+How to tell:
+
+    1. unix> grep nfs /proc/mounts (Says vers=4.2?)
+    2. unix> dd if=<source file> of=<destination>/ddtest.bin bs=1M conv=fsync status=progress
+
+            dd copies the data itself.  If dd works and cp hangs, this is your problem.
+
+How to fix it:
+
+    1. unix> nano /etc/fstab
+            Add vers=4.1 to the options of every NFS line
+    2. Reboot (a remount will NOT change the version)
+    3. unix> findmnt -t nfs4 -o TARGET,OPTIONS (Should all say vers=4.1)
+    4. Delete ddtest.bin

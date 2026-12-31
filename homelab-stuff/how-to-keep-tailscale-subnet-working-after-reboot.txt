@@ -1,0 +1,31 @@
+Problem: After every reboot you can't reach your home network over Tailscale.  The admin console says:
+    This machine has IP forwarding disabled and cannot relay traffic
+
+Why: Something on Proxmox sets ip_forward back to 0, even though it is in /etc/sysctl.conf.
+
+Status: CONFIRMED (survives reboots)
+Worked on: Proxmox host as a Tailscale subnet router, May 2026
+
+How to fix it:
+
+    1. Create /etc/sysctl.d/99-tailscale.conf
+            net.ipv4.ip_forward = 1
+            net.ipv6.conf.all.forwarding = 1
+    2. unix> sysctl -p /etc/sysctl.d/99-tailscale.conf
+
+    3. Set it again whenever Tailscale starts, in /etc/systemd/system/tailscaled.service.d/override.conf
+            [Service]
+            ExecStartPost=/bin/sleep 10
+            ExecStartPost=/sbin/sysctl -w net.ipv4.ip_forward=1
+            ExecStartPost=/usr/bin/tailscale up --advertise-routes=<your subnet> --accept-routes --accept-dns=false --reset
+    4. unix> systemctl daemon-reload
+    5. unix> systemctl restart tailscaled
+
+    6. In the Tailscale admin console → Machines → your host → ...
+        6a. Edit route settings → turn on your subnet
+        6b. Disable key expiry
+
+    7. Reboot and check
+            unix> sysctl net.ipv4.ip_forward (Should be 1)
+
+Keep --reset in there, see how-to-fix-tailscale-restart-loop.txt

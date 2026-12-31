@@ -1,0 +1,30 @@
+Problem: Browser says "CORS header 'Access-Control-Allow-Origin' missing", but your CORS setup is fine.
+
+Why: Look at the status code.  If it is 502, your app never answered.  The host's proxy sent its own error page,
+     and that page has no CORS headers, so the browser blames CORS.
+
+Status: CONFIRMED (site works again.  Several things were fixed at once, so I don't know which one did it)
+Worked on: FastAPI on Railway, December 2026
+
+How to tell:
+
+    1. Dev tools → Network → click the failed request
+    2. Status 502 and "x-railway-fallback: true" in the response headers?  Then it is NOT a CORS problem
+    3. Open /health on the backend.  Also a 502?  The whole app is down, not just that one route
+
+How to fix it:
+
+    Pull Railway → your service → Deploy Logs, and look at the last lines
+
+    "Missing credentials"                   → Set the API key in Variables
+    'You can install "python-multipart"'    → Add python-multipart to requirements.txt
+    "Uvicorn running on http://0.0.0.0:XXXX" → App is up.  Settings → Networking → target port has to be XXXX
+    "Uvicorn running on http://127.0.0.1"   → Start it with --host 0.0.0.0 --port $PORT
+    Nothing                                 → Check for a paused service or billing limit, then redeploy
+
+While you are in there:
+
+    Pin your versions in requirements.txt, or a redeploy can break things on its own.
+
+    "https://*.vercel.app" in allow_origins does NOT work as a wildcard.  Use this for preview URLs:
+        allow_origin_regex=r"https://<project>-[a-z0-9-]+-<team>\.vercel\.app"

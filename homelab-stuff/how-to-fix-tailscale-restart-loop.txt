@@ -1,0 +1,24 @@
+Problem: The whole homelab is unreachable, but the host is on and its logs keep going.
+
+Why: Tailscale was restarting every 10 seconds (15,000+ times) and rebuilding the host's network rules each time.
+     The startup command left out a setting that was turned on earlier (--advertise-exit-node), and tailscale up refuses to run
+     when that happens.
+
+Status: CONFIRMED
+Worked on: Proxmox host as a Tailscale subnet router, 8/21/26
+
+How to tell:
+
+    unix> systemctl show tailscaled -p NRestarts (Should be 0 or close to it)
+
+How to fix it:
+
+    1. Add --reset to the end of tailscale up EVERYWHERE it runs on startup
+            unix> grep -rn "tailscale up" /etc/systemd/system/
+
+            tailscale up --advertise-routes=<your subnet> --accept-routes --accept-dns=false --reset
+
+            --reset turns off anything you don't list, so list everything you want
+    2. unix> systemctl daemon-reload
+    3. unix> systemctl restart tailscaled
+    4. unix> journalctl -u tailscaled -f (Watch that it stays up)

@@ -1,0 +1,27 @@
+Problem: Proxmox backups start failing for some containers, but not others.
+
+Why: The thin pool they live on went over 80% full, and Proxmox won't make a snapshot past that.
+     Deleting files inside a container does NOT give the space back until you trim it.
+
+Status: CONFIRMED (weekly trim is newer, 12/29/26)
+Worked on: Proxmox with LVM-thin, backups going to Proxmox Backup Server
+
+How to fix it (on the Proxmox host):
+
+    1. unix> lvs (Look at Data% of the pool)
+    2. unix> pct fstrim <ctid> (Start with the backup server's container, it deletes the most)
+    3. unix> lvs (Under 80 now?  If not, trim the others on that pool)
+    4. unix> vzdump <ctid> --mode snapshot --storage <backup storage>
+
+How to do it every week:
+
+    Create /etc/cron.d/pct-fstrim
+
+            PATH=/usr/sbin:/usr/bin:/sbin:/bin
+            0 2 * * 0 root for id in $(pct list | awk '$2=="running"{print $1}'); do pct fstrim $id; done
+
+Also:
+
+    Check that Garbage Collection is scheduled in the backup server, or old backups never really get deleted.
+    If the pool hits 100%, everything on it can get write errors.
+    Backups on the same drive as the thing they back up are not really backups!

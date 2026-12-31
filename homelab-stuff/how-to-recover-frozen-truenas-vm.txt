@@ -1,0 +1,39 @@
+Problem: Every guest in Proxmox has a grey question mark, and the TrueNAS VM says "running" but nothing can reach it.
+
+Why: Proxmox mounts NFS from a VM that runs on Proxmox.  The host waits on the NAS to free up memory,
+     the NAS waits on the host for memory, and neither one can move.
+
+Status: Recovery CONFIRMED (9/20/26 and 12/15/26).  Prevention working so far (no freezes 12/15/26 to 12/31/26)
+Worked on: Proxmox + TrueNAS VM
+
+How to get it back:
+
+    1. unix> ping <nas-ip> (No answer?  Keep going)
+    2. unix> qm reset <vmid> (Usually times out)
+    3. unix> kill -9 $(cat /run/qemu-server/<vmid>.pid)
+            This is pulling the plug on the VM, so only do it when reset doesn't work
+    4. unix> qm start <vmid>
+    5. unix> ls /mnt/<share> (Check every share)
+
+    Don't use ps to find the pid, it can hang too.
+
+How to stop it from happening, by turning off transparent huge pages on the Proxmox host:
+
+    1. Create /etc/systemd/system/disable-thp.service
+
+            [Unit]
+            Description=Disable transparent huge pages
+            Before=pve-guests.service
+
+            [Service]
+            Type=oneshot
+            ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled; echo never > /sys/kernel/mm/transparent_hugepage/defrag'
+
+            [Install]
+            WantedBy=multi-user.target
+
+    2. unix> systemctl daemon-reload
+    3. unix> systemctl enable --now disable-thp
+    4. unix> cat /sys/kernel/mm/transparent_hugepage/enabled (Should show [never])
+
+The real fix is to not have the host mount NFS from its own VM.

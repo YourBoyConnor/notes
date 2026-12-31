@@ -1,0 +1,21 @@
+Problem: After a reboot the container won't start:
+    TASK ERROR: Device /dev/dri/card0 does not exist
+
+Why: With two GPUs, which one gets card0 can change on any reboot.
+
+Status: CONFIRMED
+Worked on: Proxmox with an Intel iGPU and an NVIDIA card, 8/19/26
+
+How to fix it for good (use the PCI address, which doesn't move):
+
+    1. unix> ls -la /dev/dri/by-path/
+
+            pci-0000:00:02.0 is usually the Intel iGPU
+            pci-0000:01:00.0 is usually the graphics card
+
+    2. unix> pct config <ctid> | grep dev (Write down the gid of each one)
+    3. unix> pct stop <ctid> (It will NOT work while the container is running)
+    4. unix> pct set <ctid> -dev0 /dev/dri/by-path/pci-0000:00:02.0-render,gid=<render gid>
+    5. unix> pct set <ctid> -dev1 /dev/dri/by-path/pci-0000:00:02.0-card,gid=<video gid>
+            Do this for every dev line you saw in step 2
+    6. unix> pct start <ctid>

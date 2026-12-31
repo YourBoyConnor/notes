@@ -1,0 +1,51 @@
+Problem: After logging in, this pops up every single time:
+    "An application wants access to the keyring 'Default keyring', but it is locked"
+
+Why: Logging in only unlocks the keyring named "login", and only if the login screen passes your password to it.
+     greetd was not doing that.
+
+Status: CONFIRMED
+Worked on: CachyOS + Hyprland + greetd (desktop 11/26/26, laptop with fingerprint reader 12/24/26)
+
+How to fix it:
+
+    1. Check which login manager you have
+            unix> systemctl status display-manager --no-pager
+
+            If it does NOT say greetd, then edit that login manager's file in /etc/pam.d/ instead (I only tested greetd)
+
+    2. Open Passwords and Keys (Seahorse)
+        2a. No keyring named "login"?  Pull + → Password keyring, name it login
+        2b. Use your EXACT login password for it
+        2c. Right click login → Set as default
+
+    3. Back up the greetd file (a typo in here can lock you out)
+            unix> sudo cp /etc/pam.d/greetd /etc/pam.d/greetd.bak
+
+    4. Edit the greetd file
+            unix> SUDO_EDITOR=nano sudoedit /etc/pam.d/greetd
+
+            // Put this after the LAST auth line
+            auth       optional     pam_gnome_keyring.so
+
+            // Put this after the LAST session line
+            session    optional     pam_gnome_keyring.so auto_start
+
+    5. Fingerprint reader?  Comment out this line in the same file
+            #auth      sufficient   pam_fprintd.so max-tries=1 timeout=10
+
+            A good scan ends the login check early, so the keyring line never runs.
+            A fingerprint also can't unlock the keyring, because the keyring needs your actual password.
+            Fingerprint still works for sudo and the lock screen!
+
+    6. Reboot and TYPE your password
+
+If you can't log in anymore:
+
+    1. Ctrl-Alt-F3 (To get a text login)
+    2. unix> sudo cp /etc/pam.d/greetd.bak /etc/pam.d/greetd
+    3. Reboot
+
+If the prompt comes back after an update:
+
+    Check that the two pam_gnome_keyring.so lines are still in /etc/pam.d/greetd

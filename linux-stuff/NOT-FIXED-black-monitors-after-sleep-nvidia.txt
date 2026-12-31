@@ -1,0 +1,60 @@
+Problem: PC goes to sleep, wakes up, and the monitors stay black.
+
+Why: Don't know yet.  On the nvidia-open driver, the log had "Flip event timeout" and "Lost display notification" errors.
+
+Status: NOT FIXED (as of 12/31/26)
+Worked on: CachyOS + Hyprland, RTX 3080, two DisplayPort monitors on a KVM, 12/30/26
+
+Already tried, did NOT work:
+    1. opportunistic_flip_sync=0
+    2. Swapping to the closed 580 driver with GSP firmware off (steps below, so I don't have to look them up again)
+
+Next to try:
+    1. Boot the LTS kernel from the Limine menu and test sleep again
+    2. Plug both monitors straight into the GPU, no KVM
+
+How I swapped to the closed 580 driver:
+
+    1. Update, then check that versions line up
+            unix> sudo pacman -Syu
+            unix> pacman -Q linux-cachyos linux-cachyos-lts
+            unix> pacman -Si linux-cachyos-nvidia-580xx linux-cachyos-lts-nvidia-580xx nvidia-580xx-utils | grep -E "^(Name|Version|Depends)"
+
+            "Depends On" has to match your kernel version.  If it doesn't, STOP.
+
+    2. Download everything first (so you aren't stuck with no driver if the network drops)
+            unix> sudo pacman -Sw linux-cachyos-nvidia-580xx linux-cachyos-lts-nvidia-580xx nvidia-580xx-utils nvidia-580xx-settings opencl-nvidia-580xx lib32-nvidia-580xx-utils lib32-opencl-nvidia-580xx
+
+    3. Remove the old driver (missing module errors here are expected.  Do NOT reboot until step 5 is done)
+            unix> sudo pacman -Rdd linux-cachyos-nvidia-open linux-cachyos-lts-nvidia-open nvidia-utils nvidia-settings opencl-nvidia lib32-nvidia-utils lib32-opencl-nvidia
+
+    4. Install the new one
+            unix> sudo pacman -S linux-cachyos-nvidia-580xx linux-cachyos-lts-nvidia-580xx nvidia-580xx-utils nvidia-580xx-settings opencl-nvidia-580xx lib32-nvidia-580xx-utils lib32-opencl-nvidia-580xx
+
+    5. Turn off GSP firmware, turn on the sleep services, rebuild
+            unix> echo 'options nvidia NVreg_EnableGpuFirmware=0' | sudo tee /etc/modprobe.d/nvidia-gsp-off.conf
+            unix> sudo systemctl enable nvidia-suspend nvidia-resume nvidia-hibernate
+            unix> sudo limine-mkinitcpio
+
+            Only reboot if there are no ERROR lines
+
+    6. Check it after rebooting
+            unix> cat /proc/driver/nvidia/version
+            unix> grep -E "Preserve|EnableGpuFirmware:" /proc/driver/nvidia/params
+
+            Want: 580 without the word "Open", PreserveVideoMemoryAllocations: 1, EnableGpuFirmware: 0
+
+    7. Test sleep 5 times, then check the log
+            unix> systemctl suspend
+            unix> journalctl -k -b | grep -iE "flip event|lost display|suspend entry|suspend exit|Xid"
+
+            Every "suspend entry" should have a "suspend exit"
+
+How to go back to the open driver:
+
+    1. Ctrl-Alt-F3 (To get a text login)
+    2. unix> sudo pacman -Rdd linux-cachyos-nvidia-580xx linux-cachyos-lts-nvidia-580xx nvidia-580xx-utils nvidia-580xx-settings opencl-nvidia-580xx lib32-nvidia-580xx-utils lib32-opencl-nvidia-580xx
+    3. unix> sudo pacman -S linux-cachyos-nvidia-open linux-cachyos-lts-nvidia-open nvidia-utils nvidia-settings opencl-nvidia lib32-nvidia-utils lib32-opencl-nvidia
+    4. unix> sudo rm /etc/modprobe.d/nvidia-gsp-off.conf
+    5. unix> sudo limine-mkinitcpio
+    6. Or pick the snapper snapshot from before the swap in the Limine menu

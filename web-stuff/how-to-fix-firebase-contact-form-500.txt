@@ -1,0 +1,31 @@
+Problem: Contact form returns a 500.  It runs on a Firebase Cloud Function that sends mail through Gmail.
+         Then redeploying it fails with "Runtime Node.js 18 was decommissioned".
+
+Why: Two separate problems.
+     1. Google probably stopped accepting the Gmail app password (changing your Google password kills app passwords)
+     2. Node 18 is dead, so you can't deploy the fix until you raise the version
+
+Status: CONFIRMED (form sends email again)
+Worked on: Firebase Functions, TypeScript, December 2026
+
+How to fix it:
+
+    1. Make a new app password at myaccount.google.com/apppasswords (2-Step Verification has to be on)
+    2. unix> firebase functions:secrets:set GMAIL_APP_PASSWORD (Paste it when asked.  Never commit it!)
+    3. unix> npm install -g firebase-tools@latest
+    4. In functions/package.json
+            "engines": { "node": "24" }
+    5. In firebase.json, under "functions" (this one OVERRIDES package.json, so change both)
+            "runtime": "nodejs24",
+            "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
+
+            Without predeploy, your TypeScript never gets compiled and you deploy an old copy!
+    6. unix> cd functions; npm install; cd ..
+    7. unix> firebase deploy --only functions
+
+Still a 500?
+
+    unix> firebase functions:log --open
+    Look for the line that starts with "Error sending email:"
+        535                     → Wrong app password, or it is for a different account
+        Missing credentials     → One of the secrets is empty

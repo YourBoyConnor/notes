@@ -1,0 +1,11 @@
+Problem: Site looks right locally, but broken live.
+
+Why: The live page is new HTML with an old, cached style.css.
+
+Status: CONFIRMED
+Worked on: Firebase Hosting behind Cloudflare, December 2026
+
+1. Add a version to the links in index.html, and raise the number every time you change the file
+        <link rel="stylesheet" href="style.css?v=2">
+        <script src="index.js?v=2"></script>
+2. unix> firebase deploy --only hosting

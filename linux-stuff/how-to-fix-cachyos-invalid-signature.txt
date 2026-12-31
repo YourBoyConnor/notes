@@ -1,0 +1,19 @@
+Problem: cachy-update says "Cannot fetch updates", and paru -Syu says:
+    error: cachyos-extra-v3: signature from "CachyOS <admin@cachyos.org>" is invalid
+
+Why: Probably a bad or half updated copy from a mirror. If only ONE of the cachyos databases fails, your keys are fine.
+
+Status: CONFIRMED
+Worked on: CachyOS laptop, 12/24/26
+
+How to fix it:
+
+    1. unix> sudo cachyos-rate-mirrors (To pick fresh mirrors)
+    2. unix> sudo rm -rf /var/lib/pacman/sync (To delete the downloaded package lists)
+            Type the WHOLE path including /sync.  The folder above it is the record of what you have installed!
+    3. unix> sudo pacman -Syyu (To download the lists again and update)
+    4. unix> paru -Sua (To update AUR packages)
+
+Same error again?  Wait a few hours and redo it, the mirrors may still be syncing.
+
+Do NOT turn off signature checking to get around this.
